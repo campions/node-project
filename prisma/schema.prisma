@@ -1,0 +1,49 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Status {
+  OK
+  WARN
+  ERROR
+}
+
+enum Language {
+  en
+  ro
+  de
+}
+
+model Asset {
+  id        String   @id @default(uuid())
+  name      String
+  status    Status   @default(OK)
+  location  String
+  score     Int
+  updatedAt DateTime @default(now())
+  createdAt DateTime @default(now())
+}
+
+model KpiSnapshot {
+  id        String   @id @default(uuid())
+  label     String
+  value     String
+  delta     Int?
+  unit      String?
+  createdAt DateTime @default(now())
+}
+
+model AppConfig {
+  id              String   @id @default(uuid())
+  siteName        String
+  language        Language @default(en)
+  refreshInterval Int
+  enableAlerts    Boolean
+  threshold       Int
+  updatedAt       DateTime @default(now())
+}

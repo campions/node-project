@@ -1,0 +1,331 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "ops-api",
+    "version": "0.1.0",
+    "description": "Operational API exposing health probes and asset management endpoints."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:4000",
+      "description": "Local development"
+    }
+  ],
+  "tags": [
+    { "name": "Health", "description": "Service and infrastructure probes" },
+    { "name": "Assets", "description": "Asset catalog CRUD operations" }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": ["Health"],
+        "summary": "Liveness probe",
+        "responses": {
+          "200": {
+            "description": "Service is running",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HealthResponse" },
+                "example": { "ok": true }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "tags": ["Health"],
+        "summary": "Readiness probe",
+        "description": "Verifies database connectivity with a simple query.",
+        "responses": {
+          "200": {
+            "description": "Database connection healthy",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HealthResponse" },
+                "example": { "ok": true }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" },
+                "example": { "message": "Database not ready" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assets": {
+      "get": {
+        "tags": ["Assets"],
+        "summary": "List assets",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": { "type": "string" },
+            "description": "Free-text filter across name, location, and status"
+          },
+          {
+            "name": "sortKey",
+            "in": "query",
+            "schema": { "type": "string", "enum": ["name", "status", "updatedAt", "score"] },
+            "description": "Field to sort by",
+            "example": "updatedAt"
+          },
+          {
+            "name": "sortDir",
+            "in": "query",
+            "schema": { "type": "string", "enum": ["asc", "desc"] },
+            "description": "Sort direction",
+            "example": "desc"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 },
+            "description": "Number of items to return"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 0, "default": 0 },
+            "description": "Number of items to skip"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated list of assets",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AssetListResponse" },
+                "example": {
+                  "items": [
+                    {
+                      "id": "4fce8a2e-12ad-4a62-8c28-6f221961e6c3",
+                      "name": "Edge Router",
+                      "status": "OK",
+                      "location": "us-east-1",
+                      "score": 87,
+                      "createdAt": "2025-01-01T00:00:00.000Z",
+                      "updatedAt": "2025-02-01T12:00:00.000Z"
+                    }
+                  ],
+                  "total": 200,
+                  "limit": 20,
+                  "offset": 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Assets"],
+        "summary": "Create asset",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AssetCreateInput" },
+              "example": {
+                "name": "Metrics Cluster",
+                "status": "WARN",
+                "location": "eu-central-1",
+                "score": 72
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Asset created",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Asset" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failure",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assets/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string", "format": "uuid" },
+          "description": "Asset identifier"
+        }
+      ],
+      "get": {
+        "tags": ["Assets"],
+        "summary": "Retrieve asset",
+        "responses": {
+          "200": {
+            "description": "Asset details",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Asset" }
+              }
+            }
+          },
+          "404": {
+            "description": "Asset not found",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": ["Assets"],
+        "summary": "Update asset",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AssetUpdateInput" },
+              "example": {
+                "status": "ERROR",
+                "score": 45
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated asset",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Asset" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failure",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "404": {
+            "description": "Asset not found",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Assets"],
+        "summary": "Delete asset",
+        "responses": {
+          "204": { "description": "Asset deleted" },
+          "404": {
+            "description": "Asset not found",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "HealthResponse": {
+        "type": "object",
+        "properties": {
+          "ok": { "type": "boolean", "example": true }
+        },
+        "required": ["ok"]
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "message": { "type": "string" },
+          "details": { "nullable": true, "oneOf": [{ "type": "object" }, { "type": "string" }, { "type": "null" }] }
+        },
+        "required": ["message"]
+      },
+      "Status": {
+        "type": "string",
+        "enum": ["OK", "WARN", "ERROR"]
+      },
+      "Asset": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "status": { "$ref": "#/components/schemas/Status" },
+          "location": { "type": "string" },
+          "score": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["id", "name", "status", "location", "score", "createdAt", "updatedAt"],
+        "example": {
+          "id": "7dd1f6dc-b1bf-4a16-97c3-2a18fa2a3ef0",
+          "name": "Edge Router",
+          "status": "OK",
+          "location": "us-east-1",
+          "score": 87,
+          "createdAt": "2025-01-01T00:00:00.000Z",
+          "updatedAt": "2025-02-01T12:00:00.000Z"
+        }
+      },
+      "AssetListResponse": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/Asset" } },
+          "total": { "type": "integer" },
+          "limit": { "type": "integer" },
+          "offset": { "type": "integer" }
+        },
+        "required": ["items", "total", "limit", "offset"]
+      },
+      "AssetCreateInput": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "minLength": 2 },
+          "status": { "$ref": "#/components/schemas/Status" },
+          "location": { "type": "string" },
+          "score": { "type": "integer", "minimum": 0, "maximum": 100 }
+        },
+        "required": ["name", "status", "location", "score"]
+      },
+      "AssetUpdateInput": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "minLength": 2 },
+          "status": { "$ref": "#/components/schemas/Status" },
+          "location": { "type": "string" },
+          "score": { "type": "integer", "minimum": 0, "maximum": 100 }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}
